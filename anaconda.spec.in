@@ -71,6 +71,7 @@ Patch0043: 0043-Fix-hidden_spokes-filtering-of-post-hub-standalone-s.patch
 Patch0044: 0044-Deduplicate-kernel-versions-not-kernel-paths.patch
 Patch0045: 0045-Fix-dead-GRUB-terminal-fallback-and-a-template-size-.patch
 Patch0046: 0046-inform-user-installer-is-completely-offline.patch
+Patch0047: 0047-pyanaconda-storage-platform-Raise-boot-to-2-GiB.patch
 
 # Versions of required components (done so we make sure the buildrequires
 # match the requires versions of things).
