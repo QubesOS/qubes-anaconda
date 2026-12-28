@@ -1,0 +1,113 @@
+From 782c4d577a2ca444330e952d7483c75268bc88d4 Mon Sep 17 00:00:00 2001
+From: faycalbaklouti <133955468+faycalbaklouti@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 20:25:00 +0000
+Subject: [PATCH] Check the install medium before using it
+
+"Do not mount pre-existing partitions" stops anaconda from mounting
+existing partitions to look for installed systems, except in rescue
+mode. The initramfs still tries devices that have the volume label from
+inst.repo=hd:LABEL=, and the Qubes OS boot menu uses the label of the
+public ISO. A leftover installation or an external drive can carry that
+label on a filesystem with long labels, such as btrfs. If the installer
+tries it before the real medium and it holds a stage2 image, the
+installer starts from it.
+
+anaconda-diskroot mounted the device, then copied images/RHupdates and
+unpacked images/updates.img and images/product.img, where present,
+before the media check ran. The check also skipped every device that
+isn't ISO9660 or UDF, without a message. So "Test media and install
+Qubes OS" mounted a labeled btrfs volume and checked nothing.
+
+Run the check before the device is mounted. When rd.live.check asks for
+the check, ignore a device that isn't ISO9660 or UDF, so the job for
+the real medium still runs, and put the reason in the boot error
+report. The same goes for a disk that holds an ISO file and for a
+volume with the ISO's files copied onto it, even when inst.repo= or
+inst.stage2= names it: leave out rd.live.check for those. Stop applying
+updates found on a mounted installation source on their own, NFS and
+s390 HMC sources included: the R4.3.2 ISO has none, and inst.updates= is
+unchanged. HTTP, HTTPS and FTP sources still fetch theirs.
+
+The medium is still not authenticated. checkisomd5 compares the volume
+with a checksum stored in the same volume. The entries without
+rd.live.check check nothing.
+---
+ dracut/anaconda-diskroot |  5 ++++-
+ dracut/anaconda-lib.sh   | 18 ------------------
+ 2 files changed, 4 insertions(+), 19 deletions(-)
+
+diff --git a/dracut/anaconda-diskroot b/dracut/anaconda-diskroot
+index 966bd84..cc2a3ee 100755
+--- a/dracut/anaconda-diskroot
++++ b/dracut/anaconda-diskroot
+@@ -37,6 +37,9 @@ run_checkisomd5() {
+                 exit 1
+             fi
+             [ -x /bin/plymouth ] && /bin/plymouth --show-splash
++        else
++            warn_critical "Ignoring $livedev: the media check (rd.live.check) only works on ISO9660 and UDF media"
++            exit 1
+         fi
+     fi
+ }
+@@ -83,6 +86,6 @@ if [ -e /tmp/dd_interactive ] && [ ! -e /tmp/dd.done ]; then
+ fi
+ 
+ info "anaconda using disk root at $dev"
++run_checkisomd5 "$dev"
+ mount -o ro "$dev" "$repodir" || warn "Couldn't mount $dev"
+ anaconda_live_root_dir "$repodir" "$path"
+-run_checkisomd5 "$dev"
+diff --git a/dracut/anaconda-lib.sh b/dracut/anaconda-lib.sh
+index e91e7f6..61214e4 100755
+--- a/dracut/anaconda-lib.sh
++++ b/dracut/anaconda-lib.sh
+@@ -84,7 +84,6 @@ anaconda_live_root_dir() {
+     if [ -n "$img" ]; then
+         info "anaconda: found $img"
+         [ "$mnt" = "$repodir" ] || { mount --make-rprivate /; mount --move "$mnt" $isodir; }
+-        anaconda_auto_updates "$repodir/$path/images"
+     else
+         if [ "${path%.iso}" != "$path" ]; then
+             iso=$path
+@@ -99,7 +98,6 @@ anaconda_live_root_dir() {
+         iso=${isodir}/${iso#"$mnt"}
+         mount -o loop,ro "$iso" $repodir
+         img=$(find_runtime $repodir) || { warn "$iso has no suitable runtime"; }
+-        anaconda_auto_updates $repodir/images
+     fi
+     anaconda_mount_sysroot "$img"
+ }
+@@ -127,7 +125,6 @@ anaconda_net_root() {
+ 
+         info "anaconda: successfully fetched stage2 from $repo"
+ 
+-        # NOTE: Should be the same as anaconda_auto_updates()
+         updates=$(fetch_url "$repo/images/updates.img" 2> /tmp/updates_err)
+         [ -z "$updates" ] && debug_msg "$(cat /tmp/updates_err)"
+         [ -n "$updates" ] && unpack_updates_img "$updates" /updates
+@@ -165,21 +162,6 @@ anaconda_mount_sysroot() {
+     fi
+ }
+ 
+-# find updates.img/product.img/RHUpdates and unpack/copy them so they'll
+-# end up in the location(s) that anaconda expects them
+-anaconda_auto_updates() {
+-    local dir="$1"
+-    if [ -d "$dir/RHupdates" ]; then
+-        copytree "$dir/RHupdates" /updates
+-    fi
+-    if [ -e "$dir/updates.img" ]; then
+-        unpack_updates_img "$dir/updates.img" /updates
+-    fi
+-    if [ -e "$dir/product.img" ]; then
+-        unpack_updates_img "$dir/product.img" /updates
+-    fi
+-}
+-
+ # Unpack an image into the given dir.
+ unpack_updates_img() {
+     local img="$1" tmpdir="/tmp/${1##*/}.$$" outdir="${2:-/updates}"
+-- 
+2.43.0
+
