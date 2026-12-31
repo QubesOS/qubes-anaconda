@@ -1,0 +1,26 @@
+From 6ffbdb9a94a23e78f9bc729aca162381da22d214 Mon Sep 17 00:00:00 2001
+From: Akshat Lakhera <akshatlnct2024@gmail.com>
+Date: Sun, 27 Dec 2026 22:00:10 +0530
+Subject: [PATCH] Fix placeholder in en_GB delete confirmation
+
+The code fills in {} but the translation had %s, so the warning showed
+%s instead of the partition name.
+
+Fixes QubesOS/qubes-issues#11276
+---
+ po/en_GB.po | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/po/en_GB.po b/po/en_GB.po
+index 6350720..9d3f866 100644
+--- a/po/en_GB.po
++++ b/po/en_GB.po
+@@ -758,7 +758,7 @@ msgstr ""
+ 
+ #: pyanaconda/ui/gui/spokes/lib/custom_storage_helpers.py:401
+ msgid "Are you sure you want to delete all of the data on {}?"
+-msgstr "Are you sure you want to delete all of the data on %s?"
++msgstr "Are you sure you want to delete all of the data on {}?"
+ 
+ #: pyanaconda/ui/gui/main.glade:152
+ msgid ""
